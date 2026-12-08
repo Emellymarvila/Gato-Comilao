@@ -44,7 +44,7 @@ def build(weeks, colors):
     todo.discard(path[0])
     while todo:
         x, y = path[-1]
-        tx, ty = min(todo, key=lambda c: (abs(c[0]-x) + abs(c[1]-y), c))
+        tx, ty = min(todo, key=lambda c: (abs(c[0]-x) + 2*abs(c[1]-y), c))
         step = (x + (1 if tx > x else -1), y) if tx != x else (x, y + (1 if ty > y else -1))
         path.append(step)
         first.setdefault(step, len(path) - 1)
@@ -87,7 +87,7 @@ def build(weeks, colors):
                 hide = show(0, i) or '<set attributeName="display" to="none"/>'
                 floor.append(f'{box} fill="{colors[level]}">{hide}</rect>')
     for i, (x, y) in enumerate(path):
-        prev = path[i-1] if i else (x, y - 1)
+        prev = path[i-1] if i else (x - 1, y)
         nxt = path[i+1] if i + 1 < n else (2*x - prev[0], 2*y - prev[1])
         ahead, behind = (nxt[0]-x, nxt[1]-y), (prev[0]-x, prev[1]-y)
         came = (-behind[0], -behind[1])
