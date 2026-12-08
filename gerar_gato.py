@@ -1,7 +1,7 @@
 """Gera o SVG animado do Gato Comilão comendo o gráfico de contribuições."""
 import base64, json, os, random, sys, urllib.request
 
-P, STEP, MAX_LEN, FISH_PER_GROWTH = 16, 0.12, 14, 3  # célula, s/passo, tamanho máx.
+P, STEP, MAX_LEN, FISH_PER_GROWTH = 16, 0.25, 14, 3  # célula, s/passo, tamanho máx.
 LEVEL = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
 THEMES = {
     "github-gato.svg": ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
@@ -39,23 +39,32 @@ def curve_angle(a, b):  # curva.png tem aberturas para a direita e para baixo
 
 def build(weeks, colors):
     todo = {(x, y) for x, w in enumerate(weeks) for y, v in w.items() if v}
-    path = [min(todo, default=(0, 0))]
+    path = [(0, 0)]  # aparece em cima, à esquerda
     first = {path[0]: 0}
     todo.discard(path[0])
-    while todo:
+
+    def andar(tx, ty):  # um passo, primeiro na horizontal
         x, y = path[-1]
-        tx, ty = min(todo, key=lambda c: (abs(c[0]-x) + 2*abs(c[1]-y), c))
         step = (x + (1 if tx > x else -1), y) if tx != x else (x, y + (1 if ty > y else -1))
         path.append(step)
         first.setdefault(step, len(path) - 1)
         todo.discard(step)
+
+    while todo:
+        x, y = path[-1]
+        andar(*min(todo, key=lambda c: (abs(c[0]-x) + 2*abs(c[1]-y), c)))
+    fim = (len(weeks) - 1, max(weeks[-1]))  # último quadradinho de baixo, à direita
+    while path[-1] != fim:
+        andar(*fim)
+    for _ in range(MAX_LEN + 1):  # sai do gráfico pela direita
+        andar(path[-1][0] + 1, fim[1])
     n = len(path)
     # tamanho do gato em cada passo: cresce conforme come
     length, eaten, size = [], 0, 3
     tail = []
     t = 0
     while not tail or tail[-1] < n - 1:
-        if t < n and first[path[t]] == t and weeks[path[t][0]].get(path[t][1], 0):
+        if t < n and first[path[t]] == t and path[t][0] < len(weeks) and weeks[path[t][0]].get(path[t][1], 0):
             eaten += 1
         size = min(MAX_LEN, 3 + eaten // FISH_PER_GROWTH)
         tail.append(max(tail[-1] if tail else -2, t - size + 1))
