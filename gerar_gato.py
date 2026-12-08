@@ -38,14 +38,24 @@ def curve_angle(a, b):  # curva.png tem aberturas para a direita e para baixo
     return 0
 
 def build(weeks, colors):
-    path = [(x, y) for x in range(len(weeks)) for y in (range(7) if x % 2 == 0 else range(6, -1, -1))]
+    todo = {(x, y) for x, w in enumerate(weeks) for y, v in w.items() if v}
+    path = [min(todo, default=(0, 0))]
+    first = {path[0]: 0}
+    todo.discard(path[0])
+    while todo:
+        x, y = path[-1]
+        tx, ty = min(todo, key=lambda c: (abs(c[0]-x) + abs(c[1]-y), c))
+        step = (x + (1 if tx > x else -1), y) if tx != x else (x, y + (1 if ty > y else -1))
+        path.append(step)
+        first.setdefault(step, len(path) - 1)
+        todo.discard(step)
     n = len(path)
     # tamanho do gato em cada passo: cresce conforme come
     length, eaten, size = [], 0, 3
     tail = []
     t = 0
     while not tail or tail[-1] < n - 1:
-        if t < n and weeks[path[t][0]].get(path[t][1], 0):
+        if t < n and first[path[t]] == t and weeks[path[t][0]].get(path[t][1], 0):
             eaten += 1
         size = min(MAX_LEN, 3 + eaten // FISH_PER_GROWTH)
         tail.append(max(tail[-1] if tail else -2, t - size + 1))
@@ -68,22 +78,22 @@ def build(weeks, colors):
         return anim and (f'<use href="#{name}" display="none" transform="translate({x*P+P/2},{y*P+P/2}) rotate({ang})">{anim}</use>')
 
     floor, cat = [], []
+    for x, week in enumerate(weeks):
+        for y, level in week.items():
+            box = f'<rect x="{x*P+1}" y="{y*P+1}" width="{P-2}" height="{P-2}" rx="3"'
+            floor.append(f'{box} fill="{colors[0]}"/>')
+            if level:
+                i = first[(x, y)]
+                hide = show(0, i) or '<set attributeName="display" to="none"/>'
+                floor.append(f'{box} fill="{colors[level]}">{hide}</rect>')
     for i, (x, y) in enumerate(path):
-        if y not in weeks[x]:
-            level = None
-        else:
-            level = weeks[x][y]
-            floor.append(f'<rect x="{x*P+1}" y="{y*P+1}" width="{P-2}" height="{P-2}" rx="3" fill="{colors[0]}"/>')
-        if level:
-            floor.append(f'<g><rect x="{x*P+1}" y="{y*P+1}" width="{P-2}" height="{P-2}" rx="3" fill="{colors[level]}"/>'
-                         f'{show(0, i) or "<set attributeName=\"display\" to=\"none\"/>"}</g>')
-        prev = path[i-1] if i else (0, -1)
-        nxt = path[i+1] if i + 1 < n else (x, y + (y - prev[1]))
+        prev = path[i-1] if i else (x, y - 1)
+        nxt = path[i+1] if i + 1 < n else (2*x - prev[0], 2*y - prev[1])
         ahead, behind = (nxt[0]-x, nxt[1]-y), (prev[0]-x, prev[1]-y)
         came = (-behind[0], -behind[1])
         start_tail = next((s for s, v in enumerate(tail) if v >= i), len(tail))
         end_tail = next((s for s, v in enumerate(tail) if v > i), len(tail))
-        straight = behind == (-ahead[0], -ahead[1])
+        straight = behind == (-ahead[0], -ahead[1]) or behind == ahead  # reta ou meia-volta
         cat.append(part("corpo" if straight else "curva", x, y,
                         angle(ahead) if straight else curve_angle(behind, ahead), i + 1, start_tail))
         cat.append(part("patas-traseiras", x, y, angle(ahead), max(start_tail, i + 1), end_tail))
